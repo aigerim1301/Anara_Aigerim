@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import BotMessage, Category, DealRequest, Listing, Message, Report, User
+from .models import BotMessage, Category, DealRequest, Listing, ListingImage, Message, Report, User
 
 TEMP_MEDIA = tempfile.mkdtemp()
 L = Listing.Status
@@ -339,8 +339,26 @@ class AccountTests(BaseCase):
         self.assertEqual(res_ajax.status_code, 200)
         self.assertEqual(res_ajax.json()["status"], "ok")
 
-        # Clear chat
+        # Clear chat (assertRedirects follows GET to bot_chat, which creates a fresh welcome message)
         res = self.client.post(reverse("bot_clear"))
         self.assertRedirects(res, reverse("bot_chat"))
-        self.assertEqual(BotMessage.objects.filter(user=self.buyer).count(), 0)
+        self.assertEqual(BotMessage.objects.filter(user=self.buyer, is_bot=False).count(), 0)
+        self.assertEqual(BotMessage.objects.filter(user=self.buyer).count(), 1)
+
+    @override_settings(DEBUG=False)
+    def test_media_served_when_debug_false_and_demo_regenerated(self):
+        self.client.force_login(self.seller)
+        self.client.post(reverse("listing_create"), self.listing_data(images=[png()]))
+        img = ListingImage.objects.get()
+        resp = self.client.get(img.image.url)
+        self.assertEqual(resp.status_code, 200)
+        resp.close()
+
+        # Demo image missing from disk is regenerated on demand
+        listing = img.listing
+        demo_img = ListingImage.objects.create(listing=listing, position=1, image="listings/demo_test_1.jpg")
+        resp2 = self.client.get(demo_img.image.url)
+        self.assertEqual(resp2.status_code, 200)
+        resp2.close()
+
 

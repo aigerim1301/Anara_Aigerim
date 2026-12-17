@@ -1,4 +1,5 @@
 """Представления CampusMarket. Все проверки прав выполняются на сервере."""
+import posixpath
 from functools import wraps
 
 from django.contrib import messages
@@ -652,3 +653,26 @@ def listing_unhide(request, pk):
     else:
         messages.error(request, "Это объявление не скрыто.")
     return redirect(listing)
+
+
+def serve_media(request, path):
+    """Отдаёт медиафайлы даже при DEBUG=False и восстанавливает демо-фото при необходимости."""
+    from django.conf import settings
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+    from django.views.static import serve
+
+    try:
+        return serve(request, path, document_root=settings.MEDIA_ROOT)
+    except Http404:
+        if path.startswith("listings/") and posixpath.basename(path).startswith("demo_"):
+            img_obj = ListingImage.objects.select_related("listing", "listing__category").filter(image=path).first()
+            if img_obj:
+                from .management.commands.seed_demo import make_image
+
+                slug = img_obj.listing.category.slug if img_obj.listing.category else "other"
+                data = make_image(img_obj.listing.title, slug, img_obj.position)
+                default_storage.save(path, ContentFile(data))
+                return serve(request, path, document_root=settings.MEDIA_ROOT)
+        raise
+

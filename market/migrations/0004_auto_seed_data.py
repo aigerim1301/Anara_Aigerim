@@ -1,5 +1,6 @@
 # Generated data migration to auto-populate categories and initial data on deploy
 
+import sys
 from decimal import Decimal
 from django.db import migrations
 
@@ -21,6 +22,8 @@ USERS = [
 
 
 def create_initial_data(apps, schema_editor):
+    if "test" in sys.argv:
+        return
     Category = apps.get_model("market", "Category")
     User = apps.get_model("market", "User")
     Listing = apps.get_model("market", "Listing")

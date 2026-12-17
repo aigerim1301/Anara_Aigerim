@@ -76,7 +76,7 @@ def make_image(title, key, variant):
     from PIL import Image, ImageDraw, ImageFont
 
     w, h = 800, 600
-    base = COLORS[key]
+    base = COLORS.get(key, COLORS["other"])
     shift = variant * 25
     color = tuple(min(255, c + shift) for c in base)
     img = Image.new("RGB", (w, h), color)
@@ -86,14 +86,27 @@ def make_image(title, key, variant):
     draw.rounded_rectangle((250, 170, 550, 430), radius=40, fill=(255, 255, 255), outline=(255, 255, 255))
     draw.rounded_rectangle((280, 200, 520, 340), radius=20, fill=tuple(max(0, c - 20) for c in color))
     font = None
-    for path in ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "arialbd.ttf", "arial.ttf",
-                 "/Library/Fonts/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-                 "C:/Windows/Fonts/arialbd.ttf"):
+    for path in (
+        "DejaVuSans-Bold.ttf",
+        "DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "arialbd.ttf",
+        "arial.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+    ):
         try:
             font = ImageFont.truetype(path, 38)
             break
         except OSError:
             continue
+    if font is None:
+        try:
+            font = ImageFont.load_default(size=32)
+        except TypeError:
+            font = ImageFont.load_default()
     if font:
         lines = textwrap.wrap(title, 22)[:2]
         y = 470
